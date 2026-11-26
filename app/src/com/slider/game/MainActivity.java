@@ -38,6 +38,7 @@ public class MainActivity extends Activity {
     private FrameLayout rootFrame;
     private View overlay;
     private boolean hintBusy;
+    private Audio audio;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -46,7 +47,26 @@ public class MainActivity extends Activity {
         getWindow().setStatusBarColor(Ui.NAVY_TOP);
         getWindow().setNavigationBarColor(Ui.NAVY_BOT);
         prefs = getSharedPreferences("slider", MODE_PRIVATE);
+        audio = new Audio(this, prefs);
         showMenu();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        audio.onResume();
+    }
+
+    @Override
+    protected void onPause() {
+        audio.onPause();
+        super.onPause();
+    }
+
+    @Override
+    protected void onDestroy() {
+        audio.release();
+        super.onDestroy();
     }
 
     @Override
@@ -144,6 +164,22 @@ public class MainActivity extends Activity {
             @Override public void onClick(View v) { showHelp(); }
         }), new LinearLayout.LayoutParams(0, dp(70), 1));
         col.addView(row, new LinearLayout.LayoutParams(MATCH, WRAP));
+
+        LinearLayout toggles = new LinearLayout(this);
+        toggles.setGravity(Gravity.CENTER);
+        toggles.addView(new Ui.GlossButton(this, "Música", audio.musicOn() ? Ui.Icon.MUSIC : Ui.Icon.MUSIC_OFF, Ui.Style.DARK,
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) { audio.setMusic(!audio.musicOn()); showMenu(); }
+                }).textSize(15), new LinearLayout.LayoutParams(dp(150), dp(60)));
+        toggles.addView(new Ui.GlossButton(this, "Sons", audio.sfxOn() ? Ui.Icon.SOUND : Ui.Icon.SOUND_OFF, Ui.Style.DARK,
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        audio.setSfx(!audio.sfxOn());
+                        audio.move(1);
+                        showMenu();
+                    }
+                }).textSize(15), new LinearLayout.LayoutParams(dp(150), dp(60)));
+        col.addView(toggles, new LinearLayout.LayoutParams(MATCH, WRAP));
     }
 
     // ------------------------------------------------------------------ overlay panels
@@ -291,6 +327,7 @@ public class MainActivity extends Activity {
                 history.add(new int[]{index, axis, cells});
                 moves += Math.abs(cells);
                 movesCard.setValue(String.valueOf(moves));
+                audio.move(Math.abs(cells));
             }
             @Override public void onSolved() { onWin(); }
         });
@@ -346,6 +383,7 @@ public class MainActivity extends Activity {
     }
 
     private void onWin() {
+        audio.win();
         int prev = best(level);
         boolean record = prev == 0 || moves < prev;
         if (record) prefs.edit().putInt("best_" + level, moves).apply();

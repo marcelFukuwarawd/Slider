@@ -253,7 +253,7 @@ final class Ui {
 
     // ------------------------------------------------------------------ icons
 
-    enum Icon { NONE, BACK, UNDO, RESTART, BULB, PLAY, GRID, HELP, LOCK, NEXT }
+    enum Icon { NONE, BACK, UNDO, RESTART, BULB, PLAY, GRID, HELP, LOCK, NEXT, MUSIC, MUSIC_OFF, SOUND, SOUND_OFF }
 
     /** Draws an icon centered at (cx, cy) with size s. */
     static void drawIcon(Canvas c, Icon icon, float cx, float cy, float s, int color, Paint p) {
@@ -372,10 +372,60 @@ final class Ui {
                 c.drawRoundRect(r, s * 0.08f, s * 0.08f, p);
                 break;
             }
+            case MUSIC:
+            case MUSIC_OFF: {
+                p.setStyle(Paint.Style.FILL);
+                c.save();
+                c.rotate(-20, cx - s * 0.2f, cy + s * 0.3f);
+                c.drawOval(new RectF(cx - s * 0.42f, cy + s * 0.14f, cx - s * 0.06f, cy + s * 0.42f), p);
+                c.restore();
+                c.save();
+                c.rotate(-20, cx + s * 0.24f, cy + s * 0.2f);
+                c.drawOval(new RectF(cx + s * 0.02f, cy + s * 0.04f, cx + s * 0.38f, cy + s * 0.32f), p);
+                c.restore();
+                p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(sw * 0.8f);
+                c.drawLine(cx - s * 0.08f, cy + s * 0.26f, cx - s * 0.08f, cy - s * 0.36f, p);
+                c.drawLine(cx + s * 0.36f, cy + s * 0.16f, cx + s * 0.36f, cy - s * 0.46f, p);
+                p.setStrokeWidth(sw * 1.2f);
+                c.drawLine(cx - s * 0.08f, cy - s * 0.34f, cx + s * 0.36f, cy - s * 0.44f, p);
+                if (icon == Icon.MUSIC_OFF) offSlash(c, cx, cy, s, sw, p);
+                break;
+            }
+            case SOUND:
+            case SOUND_OFF: {
+                p.setStyle(Paint.Style.FILL);
+                path.moveTo(cx - s * 0.45f, cy - s * 0.14f);
+                path.lineTo(cx - s * 0.26f, cy - s * 0.14f);
+                path.lineTo(cx - s * 0.02f, cy - s * 0.38f);
+                path.lineTo(cx - s * 0.02f, cy + s * 0.38f);
+                path.lineTo(cx - s * 0.26f, cy + s * 0.14f);
+                path.lineTo(cx - s * 0.45f, cy + s * 0.14f);
+                path.close();
+                c.drawPath(path, p);
+                if (icon == Icon.SOUND) {
+                    p.setStyle(Paint.Style.STROKE);
+                    p.setStrokeWidth(sw * 0.8f);
+                    r.set(cx - s * 0.2f, cy - s * 0.24f, cx + s * 0.24f, cy + s * 0.24f);
+                    c.drawArc(r, -50, 100, false, p);
+                    r.set(cx - s * 0.3f, cy - s * 0.42f, cx + s * 0.44f, cy + s * 0.42f);
+                    c.drawArc(r, -50, 100, false, p);
+                } else {
+                    offSlash(c, cx, cy, s, sw, p);
+                }
+                break;
+            }
             default:
                 break;
         }
         p.setShader(null);
+    }
+
+    private static void offSlash(Canvas c, float cx, float cy, float s, float sw, Paint p) {
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(sw * 1.1f);
+        p.setColor(0xFFFF5A4E);
+        c.drawLine(cx - s * 0.45f, cy - s * 0.45f, cx + s * 0.45f, cy + s * 0.45f, p);
     }
 
     // ------------------------------------------------------------------ star

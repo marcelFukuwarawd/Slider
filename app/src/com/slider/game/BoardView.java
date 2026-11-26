@@ -46,6 +46,11 @@ public class BoardView extends View {
     private int hintIndex = -1, hintDx, hintDy;
     private float hintAlpha;
 
+    // move glow: steady while dragging, then a pulse that fades out after the piece lands
+    private int glowIndex = -1;
+    private float glowLevel;
+    private ValueAnimator glowAnim;
+
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF rect = new RectF();
@@ -66,6 +71,8 @@ public class BoardView extends View {
         dragIndex = -1;
         animIndex = -1;
         hintIndex = -1;
+        glowIndex = -1;
+        if (glowAnim != null) glowAnim.cancel();
         locked = Solver.solved(p);
         invalidate();
     }
@@ -187,12 +194,77 @@ public class BoardView extends View {
         // pieces (clipped so the winner slides out through the exit)
         cv.save();
         cv.clipRect(ox - frame, oy - frame, ox + bw + frame, oy + bh + cell * 0.04f);
-        for (int i = 0; i < pieces.length; i++) if (i != dragIndex && i != animIndex) drawPiece(cv, i, 0, 0);
-        if (animIndex >= 0) drawPiece(cv, animIndex, animOffsetX, animOffsetY);
-        if (dragIndex >= 0) drawPiece(cv, dragIndex, dragAxis == 0 ? dragOffset : 0, dragAxis == 1 ? dragOffset : 0);
+        for (int i = 0; i < pieces.length; i++)
+            if (i != dragIndex && i != animIndex && i != glowIndex) drawPiece(cv, i, 0, 0);
+        if (glowIndex >= 0 && glowIndex != animIndex && glowIndex != dragIndex) {
+            drawGlow(cv, glowIndex, 0, 0, glowLevel);
+            drawPiece(cv, glowIndex, 0, 0);
+            drawRim(cv, glowIndex, 0, 0, glowLevel);
+        }
+        if (animIndex >= 0) {
+            float lv = animIndex == glowIndex ? glowLevel : 0.8f;
+            drawGlow(cv, animIndex, animOffsetX, animOffsetY, lv);
+            drawPiece(cv, animIndex, animOffsetX, animOffsetY);
+            drawRim(cv, animIndex, animOffsetX, animOffsetY, lv);
+        }
+        if (dragIndex >= 0) {
+            float dx = dragAxis == 0 ? dragOffset : 0, dy = dragAxis == 1 ? dragOffset : 0;
+            float lv = dragAxis >= 0 ? 0.8f : 0f;
+            if (lv > 0) drawGlow(cv, dragIndex, dx, dy, lv);
+            drawPiece(cv, dragIndex, dx, dy);
+            if (lv > 0) drawRim(cv, dragIndex, dx, dy, lv);
+        }
         cv.restore();
 
         if (hintIndex >= 0 && hintIndex < pieces.length) drawHint(cv);
+    }
+
+    private int glowColor(int[] p) {
+        if (p[2] == 2 && p[3] == 2) return 0xFFFF5A4E;
+        if (p[2] == 1 && p[3] == 1) return 0xFFFFD54F;
+        return 0xFF4FC3FF;
+    }
+
+    /** Colored halo around a piece; level 0..1. */
+    private void drawGlow(Canvas cv, int i, float offX, float offY, float level) {
+        if (level <= 0.01f) return;
+        int[] p = pieces[i];
+        rect.set(ox + p[0] * cell + pad + offX, oy + p[1] * cell + pad + offY,
+                ox + (p[0] + p[2]) * cell - pad + offX, oy + (p[1] + p[3]) * cell - pad + offY);
+        Ui.glowRect(cv, rect, cell * 0.16f, glowColor(p), cell * (0.34f + 0.3f * level), (int) (255 * level));
+    }
+
+    /** Bright rim light drawn over the piece face. */
+    private void drawRim(Canvas cv, int i, float offX, float offY, float level) {
+        if (level <= 0.01f) return;
+        int[] p = pieces[i];
+        rect.set(ox + p[0] * cell + pad + offX, oy + p[1] * cell + pad + offY,
+                ox + (p[0] + p[2]) * cell - pad + offX, oy + (p[1] + p[3]) * cell - pad + offY);
+        stroke.setShader(null);
+        stroke.setStrokeWidth(cell * 0.045f);
+        stroke.setColor(Ui.alpha(Ui.lighten(glowColor(p), 0.6f), (int) (220 * level)));
+        cv.drawRoundRect(rect, cell * 0.16f, cell * 0.16f, stroke);
+        // soft white wash on the face
+        paint.setShader(null);
+        paint.setColor(Ui.alpha(0xFFFFFFFF, (int) (45 * level)));
+        cv.drawRoundRect(rect, cell * 0.16f, cell * 0.16f, paint);
+    }
+
+    private void pulseGlow(int idx) {
+        if (glowAnim != null) glowAnim.cancel();
+        glowIndex = idx;
+        glowLevel = 1f;
+        glowAnim = ValueAnimator.ofFloat(1f, 0f);
+        glowAnim.setDuration(650);
+        glowAnim.setInterpolator(new DecelerateInterpolator());
+        glowAnim.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
+            @Override public void onAnimationUpdate(ValueAnimator v) {
+                glowLevel = (Float) v.getAnimatedValue();
+                if (v.getAnimatedFraction() >= 1f) glowIndex = -1;
+                invalidate();
+            }
+        });
+        glowAnim.start();
     }
 
     private void drawPiece(Canvas cv, int i, float offX, float offY) {
@@ -445,6 +517,7 @@ public class BoardView extends View {
 
     private void afterMove(int idx, int axis, int cells) {
         hintIndex = -1;
+        pulseGlow(idx);
         performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
         if (listener != null) listener.onMoved(idx, axis, cells);
         if (Solver.solved(pieces)) {
