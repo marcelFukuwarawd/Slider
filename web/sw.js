@@ -3,7 +3,7 @@ const VERSION = "slider-v1";
 const FILES = [
   "./", "index.html", "style.css", "game.js", "levels.js", "manifest.webmanifest",
   "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png",
-  "audio/clack1.wav", "audio/clack2.wav", "audio/clack3.wav", "audio/win.wav", "audio/music.m4a",
+  "audio/clack1.wav", "audio/clack2.wav", "audio/clack3.wav", "audio/win.wav", "audio/music.mp4",
 ];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));

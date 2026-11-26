@@ -90,7 +90,7 @@ const audio = {
     this.musicGain = this.ctx.createGain();
     this.musicGain.gain.value = 0.35;
     this.musicGain.connect(this.ctx.destination);
-    const files = { clack1: "audio/clack1.wav", clack2: "audio/clack2.wav", clack3: "audio/clack3.wav", win: "audio/win.wav", music: "audio/music.m4a" };
+    const files = { clack1: "audio/clack1.wav", clack2: "audio/clack2.wav", clack3: "audio/clack3.wav", win: "audio/win.wav", music: "audio/music.mp4" };
     await Promise.all(Object.entries(files).map(async ([k, url]) => {
       try {
         const data = await (await fetch(url)).arrayBuffer();
