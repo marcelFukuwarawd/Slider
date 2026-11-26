@@ -54,6 +54,7 @@ public class BoardView extends View {
     public BoardView(Context c) {
         super(c);
         stroke.setStyle(Paint.Style.STROKE);
+        setContentDescription("Tabuleiro");
         stroke.setStrokeCap(Paint.Cap.ROUND);
         stroke.setStrokeJoin(Paint.Join.ROUND);
     }
@@ -97,65 +98,98 @@ public class BoardView extends View {
 
     @Override
     protected void onSizeChanged(int w, int h, int ow, int oh) {
-        cell = Math.min(w / (W + 0.7f), h / (H + 1.0f));
-        frame = cell * 0.30f;
-        pad = cell * 0.04f;
+        cell = Math.min(w / 4.75f, h / 6.3f);
+        frame = cell * 0.3f;
+        bottomLip = cell * 0.78f;
+        pad = cell * 0.035f;
         ox = (w - cell * W) / 2f;
-        oy = (h - cell * H) / 2f - cell * 0.15f;
+        float total = frame + H * cell + bottomLip;
+        oy = (h - total) / 2f + frame;
     }
 
     // ---------------------------------------------------------------- drawing
 
+    private float bottomLip;
+
     @Override
     protected void onDraw(Canvas cv) {
-        // device body
-        rect.set(ox - frame, oy - frame, ox + W * cell + frame, oy + H * cell + frame);
+        float bw = W * cell, bh = H * cell;
+        // outer frame with gold rim
+        rect.set(ox - frame, oy - frame, ox + bw + frame, oy + bh + bottomLip);
+        float fr = cell * 0.36f;
+        Ui.glowRect(cv, rect, fr, 0xFFFFA726, cell * 0.22f, 120);
+        paint.setStyle(Paint.Style.FILL);
+        paint.setShader(new LinearGradient(0, rect.top, 0, rect.bottom, 0xFF1A2E5C, 0xFF0D1A3A, Shader.TileMode.CLAMP));
+        cv.drawRoundRect(rect, fr, fr, paint);
         paint.setShader(null);
-        paint.setColor(0xFF15171C);
-        cv.drawRoundRect(rect, frame * 1.2f, frame * 1.2f, paint);
-        stroke.setStrokeWidth(cell * 0.03f);
-        stroke.setColor(0xFF2B2F38);
-        cv.drawRoundRect(rect, frame * 1.2f, frame * 1.2f, stroke);
+        stroke.setStrokeWidth(cell * 0.035f);
+        stroke.setShader(new LinearGradient(0, rect.top, 0, rect.bottom,
+                new int[]{0xFFFFD27A, 0xFF8A6A3A, 0xFFFFB547}, null, Shader.TileMode.CLAMP));
+        cv.drawRoundRect(rect, fr, fr, stroke);
+        stroke.setShader(null);
+        // inner bevel line
+        rect.inset(cell * 0.06f, cell * 0.06f);
+        stroke.setStrokeWidth(cell * 0.015f);
+        stroke.setColor(0x553D6BC4);
+        cv.drawRoundRect(rect, fr * 0.8f, fr * 0.8f, stroke);
 
         // tray
-        rect.set(ox, oy, ox + W * cell, oy + H * cell);
-        paint.setColor(0xFF0B0C10);
-        cv.drawRoundRect(rect, cell * 0.12f, cell * 0.12f, paint);
-
-        // exit gap at the bottom
-        rect.set(ox + cell * 1.05f, oy + H * cell + frame * 0.15f, ox + cell * 2.95f, oy + H * cell + frame * 0.55f);
-        paint.setColor(0xFF2ECC71);
-        cv.drawRoundRect(rect, frame * 0.2f, frame * 0.2f, paint);
-
-        // goal target
-        float gx = ox + cell * Solver.GOAL_X, gy = oy + cell * Solver.GOAL_Y;
-        stroke.setColor(0x6646D36F);
-        stroke.setStrokeWidth(cell * 0.04f);
-        float gcx = gx + cell, gcy = gy + cell;
-        path.reset();
-        path.moveTo(gcx, gcy - cell * 0.45f);
-        path.lineTo(gcx + cell * 0.5f, gcy + cell * 0.42f);
-        path.lineTo(gcx - cell * 0.5f, gcy + cell * 0.42f);
-        path.close();
-        cv.drawPath(path, stroke);
-        rect.set(gx + pad * 2, gy + pad * 2, gx + 2 * cell - pad * 2, gy + 2 * cell - pad * 2);
-        stroke.setStrokeWidth(cell * 0.025f);
-        cv.drawRoundRect(rect, cell * 0.15f, cell * 0.15f, stroke);
+        rect.set(ox - cell * 0.03f, oy - cell * 0.03f, ox + bw + cell * 0.03f, oy + bh + cell * 0.03f);
+        paint.setShader(new LinearGradient(0, rect.top, 0, rect.bottom, 0xFF07112A, 0xFF0A1734, Shader.TileMode.CLAMP));
+        cv.drawRoundRect(rect, cell * 0.16f, cell * 0.16f, paint);
+        paint.setShader(null);
+        stroke.setStrokeWidth(cell * 0.02f);
+        stroke.setColor(0xFF1C3566);
+        cv.drawRoundRect(rect, cell * 0.16f, cell * 0.16f, stroke);
 
         // grid dots
-        paint.setColor(0xFF1E2129);
-        for (int x = 1; x < W; x++)
-            for (int y = 1; y < H; y++)
-                cv.drawCircle(ox + x * cell, oy + y * cell, cell * 0.03f, paint);
+        paint.setColor(0xFF1B3263);
+        for (int x = 0; x <= W; x++)
+            for (int y = 0; y <= H; y++) {
+                if ((x == 0 || x == W) && (y == 0 || y == H)) continue;
+                cv.drawCircle(ox + x * cell, oy + y * cell, cell * 0.035f, paint);
+            }
 
-        // clip to tray + exit so the winning piece slides out of view
+        // goal outline
+        float gx = ox + cell * Solver.GOAL_X, gy = oy + cell * Solver.GOAL_Y;
+        rect.set(gx + pad * 1.5f, gy + pad * 1.5f, gx + 2 * cell - pad * 1.5f, gy + 2 * cell - pad * 1.5f);
+        Ui.glowRect(cv, rect, cell * 0.16f, Ui.GREEN, cell * 0.16f, 150);
+        paint.setColor(0x2210C040);
+        cv.drawRoundRect(rect, cell * 0.16f, cell * 0.16f, paint);
+        stroke.setColor(Ui.GREEN);
+        stroke.setStrokeWidth(cell * 0.04f);
+        cv.drawRoundRect(rect, cell * 0.16f, cell * 0.16f, stroke);
+        float gcx = gx + cell, gcy = gy + cell * 1.05f, ts = cell * 0.55f;
+        path.reset();
+        path.moveTo(gcx, gcy - ts);
+        path.lineTo(gcx + ts * 0.95f, gcy + ts * 0.62f);
+        path.lineTo(gcx - ts * 0.95f, gcy + ts * 0.62f);
+        path.close();
+        Ui.glowPath(cv, path, Ui.GREEN, cell * 0.12f, 110, stroke);
+        stroke.setStrokeWidth(cell * 0.04f);
+        stroke.setColor(Ui.GREEN);
+        cv.drawPath(path, stroke);
+
+        // exit slot + green bar
+        float ey = oy + bh + bottomLip * 0.42f;
+        rect.set(ox + cell * 0.55f, ey - cell * 0.13f, ox + bw - cell * 0.55f, ey + cell * 0.13f);
+        paint.setColor(0xFF050B1C);
+        cv.drawRoundRect(rect, cell * 0.13f, cell * 0.13f, paint);
+        stroke.setStrokeWidth(cell * 0.015f);
+        stroke.setColor(0xFF2A4580);
+        cv.drawRoundRect(rect, cell * 0.13f, cell * 0.13f, stroke);
+        rect.inset(cell * 0.04f, cell * 0.04f);
+        Ui.glowRect(cv, rect, cell * 0.09f, Ui.GREEN, cell * 0.14f, 140);
+        paint.setShader(new LinearGradient(0, rect.top, 0, rect.bottom, 0xFF8CFF6A, 0xFF1FBF2A, Shader.TileMode.CLAMP));
+        cv.drawRoundRect(rect, cell * 0.09f, cell * 0.09f, paint);
+        paint.setShader(null);
+
+        // pieces (clipped so the winner slides out through the exit)
         cv.save();
-        cv.clipRect(ox - frame, oy - frame, ox + W * cell + frame, oy + H * cell + frame * 0.35f);
+        cv.clipRect(ox - frame, oy - frame, ox + bw + frame, oy + bh + cell * 0.04f);
         for (int i = 0; i < pieces.length; i++) if (i != dragIndex && i != animIndex) drawPiece(cv, i, 0, 0);
         if (animIndex >= 0) drawPiece(cv, animIndex, animOffsetX, animOffsetY);
-        if (dragIndex >= 0) {
-            drawPiece(cv, dragIndex, dragAxis == 0 ? dragOffset : 0, dragAxis == 1 ? dragOffset : 0);
-        }
+        if (dragIndex >= 0) drawPiece(cv, dragIndex, dragAxis == 0 ? dragOffset : 0, dragAxis == 1 ? dragOffset : 0);
         cv.restore();
 
         if (hintIndex >= 0 && hintIndex < pieces.length) drawHint(cv);
@@ -167,70 +201,117 @@ public class BoardView extends View {
         float t = oy + p[1] * cell + pad + offY;
         float r = ox + (p[0] + p[2]) * cell - pad + offX;
         float b = oy + (p[1] + p[3]) * cell - pad + offY;
-        int base, light, dark;
         boolean big = p[2] == 2 && p[3] == 2;
-        if (big) { base = 0xFFE8413A; light = 0xFFFF6F66; dark = 0xFFB02A25; }
-        else if (p[2] == 1 && p[3] == 1) { base = 0xFFF5C518; light = 0xFFFFDD55; dark = 0xFFC79A00; }
-        else { base = 0xFF2F6FE0; light = 0xFF5A93FF; dark = 0xFF1E4FA8; }
+        boolean small = p[2] == 1 && p[3] == 1;
+        int light, base, dark, edge, rim;
+        if (big) { light = 0xFFFF6A5C; base = 0xFFE5211B; dark = 0xFF8E0E0B; edge = 0xFFB3140F; rim = 0xFFFF9C90; }
+        else if (small) { light = 0xFFFFE45C; base = 0xFFFFC107; dark = 0xFF9A6500; edge = 0xFFD99100; rim = 0xFFFFF1A6; }
+        else { light = 0xFF4FA3FF; base = 0xFF1E63F0; dark = 0xFF0B2C86; edge = 0xFF1546B8; rim = 0xFF8FCBFF; }
+        float rad = cell * 0.16f;
+        float depth = cell * 0.06f;
 
-        float rad = cell * 0.14f;
-        // shadow / side
-        rect.set(l, t + cell * 0.05f, r, b + cell * 0.02f);
+        // drop shadow
         paint.setShader(null);
+        paint.setStyle(Paint.Style.FILL);
+        for (int k = 3; k >= 1; k--) {
+            rect.set(l - k * cell * 0.012f, t + depth, r + k * cell * 0.012f, b + depth * 0.6f + k * cell * 0.015f);
+            paint.setColor(0x33000000);
+            cv.drawRoundRect(rect, rad, rad, paint);
+        }
+        // side / thickness
+        rect.set(l, t + depth, r, b);
         paint.setColor(dark);
         cv.drawRoundRect(rect, rad, rad, paint);
-        // top face with gradient
-        rect.set(l, t, r, b - cell * 0.04f);
-        paint.setShader(new LinearGradient(l, t, r, b, light, base, Shader.TileMode.CLAMP));
+        // face
+        float fb = b - depth;
+        rect.set(l, t, r, fb);
+        paint.setShader(new LinearGradient(l, t, l + (r - l) * 0.3f, fb, light, base, Shader.TileMode.CLAMP));
         cv.drawRoundRect(rect, rad, rad, paint);
         paint.setShader(null);
+        // rim light
+        stroke.setShader(new LinearGradient(0, t, 0, fb, rim, Ui.alpha(edge, 200), Shader.TileMode.CLAMP));
+        stroke.setStrokeWidth(cell * 0.025f);
+        rect.set(l + cell * 0.012f, t + cell * 0.012f, r - cell * 0.012f, fb - cell * 0.012f);
+        cv.drawRoundRect(rect, rad * 0.9f, rad * 0.9f, stroke);
+        stroke.setShader(null);
 
-        // inner bevel
-        float in = cell * 0.13f;
-        rect.set(l + in, t + in, r - in, b - cell * 0.04f - in);
-        stroke.setStrokeWidth(cell * 0.035f);
-        stroke.setColor(0x33000000 | (dark & 0x00FFFFFF));
-        stroke.setAlpha(140);
-        float cx = (l + r) / 2f, cy = (t + b - cell * 0.04f) / 2f;
-
+        float cx = (l + r) / 2f, cy = (t + fb) / 2f;
+        float in = cell * 0.12f;
         if (big) {
-            // triangle emblem
-            stroke.setColor(0xCCFFD0CC);
-            stroke.setStrokeWidth(cell * 0.07f);
-            float s = cell * 0.55f;
+            // raised inner panel
+            rect.set(l + in, t + in, r - in, fb - in);
+            paint.setShader(new LinearGradient(rect.left, rect.top, rect.right, rect.bottom, 0xFFFF4A3E, 0xFFD41A15, Shader.TileMode.CLAMP));
+            cv.drawRoundRect(rect, rad * 0.8f, rad * 0.8f, paint);
+            paint.setShader(null);
+            stroke.setStrokeWidth(cell * 0.03f);
+            stroke.setColor(0x99FF9A8F);
+            cv.drawRoundRect(rect, rad * 0.8f, rad * 0.8f, stroke);
+            stroke.setColor(0x66780A08);
+            stroke.setStrokeWidth(cell * 0.015f);
+            rect.inset(-cell * 0.025f, -cell * 0.025f);
+            cv.drawRoundRect(rect, rad * 0.9f, rad * 0.9f, stroke);
+            // embossed triangle
+            float s = cell * 0.56f, ty = cy + cell * 0.05f;
             path.reset();
-            path.moveTo(cx, cy - s);
-            path.lineTo(cx + s, cy + s * 0.75f);
-            path.lineTo(cx - s, cy + s * 0.75f);
+            path.moveTo(cx, ty - s);
+            path.lineTo(cx + s * 0.98f, ty + s * 0.66f);
+            path.lineTo(cx - s * 0.98f, ty + s * 0.66f);
             path.close();
+            stroke.setStrokeWidth(cell * 0.12f);
+            stroke.setColor(0xFFB3140F);
+            cv.save();
+            cv.translate(0, cell * 0.025f);
             cv.drawPath(path, stroke);
-            stroke.setColor(0x55000000);
+            cv.restore();
+            stroke.setStrokeWidth(cell * 0.1f);
+            stroke.setColor(0xFFFF7A6E);
+            cv.drawPath(path, stroke);
+            stroke.setStrokeWidth(cell * 0.035f);
+            stroke.setColor(0xFFE0251F);
+            cv.drawPath(path, stroke);
+        } else if (small) {
+            rect.set(l + in * 0.55f, t + in * 0.55f, r - in * 0.55f, fb - in * 0.55f);
+            stroke.setStrokeWidth(cell * 0.022f);
+            stroke.setColor(0x99B37300);
+            cv.drawRoundRect(rect, rad * 0.6f, rad * 0.6f, stroke);
+            cv.drawLine(rect.left + cell * 0.03f, rect.top + cell * 0.03f, rect.right - cell * 0.03f, rect.bottom - cell * 0.03f, stroke);
+            cv.drawLine(rect.right - cell * 0.03f, rect.top + cell * 0.03f, rect.left + cell * 0.03f, rect.bottom - cell * 0.03f, stroke);
+            float rr = cell * 0.17f;
+            paint.setShader(new LinearGradient(0, cy - rr, 0, cy + rr, 0xFFFFE979, 0xFFF0A800, Shader.TileMode.CLAMP));
+            cv.drawCircle(cx, cy, rr, paint);
+            paint.setShader(null);
+            stroke.setStrokeWidth(cell * 0.035f);
+            stroke.setColor(0xFFC98600);
+            cv.drawCircle(cx, cy, rr, stroke);
             stroke.setStrokeWidth(cell * 0.03f);
-            cv.drawRoundRect(rect, rad * 0.7f, rad * 0.7f, stroke);
-        } else if (p[2] == 1 && p[3] == 1) {
-            // cross + ring, like a button cap
-            stroke.setColor(0x66A07A00);
-            stroke.setStrokeWidth(cell * 0.03f);
-            cv.drawLine(l + in * 0.6f, t + in * 0.6f, r - in * 0.6f, b - cell * 0.04f - in * 0.6f, stroke);
-            cv.drawLine(r - in * 0.6f, t + in * 0.6f, l + in * 0.6f, b - cell * 0.04f - in * 0.6f, stroke);
-            paint.setColor(light);
-            cv.drawCircle(cx, cy, cell * 0.16f, paint);
-            stroke.setColor(0x99A07A00);
-            cv.drawCircle(cx, cy, cell * 0.16f, stroke);
-            cv.drawCircle(cx, cy, cell * 0.06f, stroke);
+            cv.drawCircle(cx, cy, rr * 0.45f, stroke);
+            paint.setColor(0x88FFFFFF);
+            cv.drawCircle(cx - rr * 0.35f, cy - rr * 0.4f, rr * 0.18f, paint);
         } else {
             // long groove
-            stroke.setColor(0x881A3F88);
-            stroke.setStrokeWidth(cell * 0.04f);
-            float g = cell * 0.12f;
-            if (p[3] == 2) rect.set(cx - g, t + in * 1.3f, cx + g, b - cell * 0.04f - in * 1.3f);
-            else rect.set(l + in * 1.3f, cy - g, r - in * 1.3f, cy + g);
+            float g = cell * 0.15f;
+            if (p[3] == 2) rect.set(cx - g, t + in * 1.4f, cx + g, fb - in * 1.4f);
+            else rect.set(l + in * 1.4f, cy - g, r - in * 1.4f, cy + g);
+            paint.setShader(new LinearGradient(rect.left, rect.top, rect.right, rect.bottom, 0xFF1550D0, 0xFF2D7BFF, Shader.TileMode.CLAMP));
+            cv.drawRoundRect(rect, g, g, paint);
+            paint.setShader(null);
+            stroke.setStrokeWidth(cell * 0.045f);
+            stroke.setColor(0xFF0E3A9E);
             cv.drawRoundRect(rect, g, g, stroke);
-            stroke.setColor(0x44FFFFFF);
-            stroke.setStrokeWidth(cell * 0.025f);
-            rect.set(l + in * 0.5f, t + in * 0.5f, r - in * 0.5f, b - cell * 0.04f - in * 0.5f);
-            cv.drawRoundRect(rect, rad * 0.6f, rad * 0.6f, stroke);
+            stroke.setStrokeWidth(cell * 0.02f);
+            stroke.setColor(0x8899D0FF);
+            rect.inset(-cell * 0.035f, -cell * 0.035f);
+            cv.drawRoundRect(rect, g * 1.2f, g * 1.2f, stroke);
         }
+
+        // gloss highlight on the top of the face
+        rect.set(l + rad * 0.5f, t + cell * 0.03f, r - rad * 0.5f, t + Math.min(cell * 0.32f, (fb - t) * 0.3f));
+        paint.setShader(new LinearGradient(0, rect.top, 0, rect.bottom, 0x55FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP));
+        cv.drawRoundRect(rect, rad * 0.7f, rad * 0.7f, paint);
+        paint.setShader(null);
+        paint.setColor(0x99FFFFFF);
+        rect.set(l + cell * 0.07f, t + cell * 0.05f, l + cell * 0.26f, t + cell * 0.1f);
+        cv.drawRoundRect(rect, cell * 0.03f, cell * 0.03f, paint);
     }
 
     private void drawHint(Canvas cv) {
@@ -238,28 +319,30 @@ public class BoardView extends View {
         float l = ox + p[0] * cell, t = oy + p[1] * cell;
         float r = l + p[2] * cell, b = t + p[3] * cell;
         int a = (int) (255 * Math.min(1f, hintAlpha * 1.5f));
-        stroke.setColor(0xFFFFFFFF);
-        stroke.setAlpha(a);
-        stroke.setStrokeWidth(cell * 0.06f);
         rect.set(l + pad, t + pad, r - pad, b - pad);
-        cv.drawRoundRect(rect, cell * 0.14f, cell * 0.14f, stroke);
+        Ui.glowRect(cv, rect, cell * 0.16f, 0xFFFFE082, cell * 0.25f, (int) (180 * Math.min(1f, hintAlpha * 1.5f)));
+        stroke.setShader(null);
+        stroke.setColor(Ui.alpha(0xFFFFF3C4, a));
+        stroke.setStrokeWidth(cell * 0.05f);
+        cv.drawRoundRect(rect, cell * 0.16f, cell * 0.16f, stroke);
         // arrow
         float cx = (l + r) / 2f, cy = (t + b) / 2f;
-        float ex = cx + hintDx * cell * 0.9f, ey = cy + hintDy * cell * 0.9f;
-        stroke.setStrokeWidth(cell * 0.1f);
+        float ex = cx + hintDx * cell * 0.85f, ey = cy + hintDy * cell * 0.85f;
+        stroke.setStrokeWidth(cell * 0.14f);
+        stroke.setColor(Ui.alpha(0xFF3A2500, a / 2));
         cv.drawLine(cx, cy, ex, ey, stroke);
-        float hs = cell * 0.25f;
+        stroke.setStrokeWidth(cell * 0.1f);
+        stroke.setColor(Ui.alpha(Ui.GOLD_LIGHT, a));
+        cv.drawLine(cx, cy, ex, ey, stroke);
+        float hs = cell * 0.28f;
         path.reset();
         path.moveTo(ex + hintDx * hs, ey + hintDy * hs);
         path.lineTo(ex - hintDy * hs, ey + hintDx * hs);
         path.lineTo(ex + hintDy * hs, ey - hintDx * hs);
         path.close();
         paint.setShader(null);
-        paint.setColor(0xFFFFFFFF);
-        paint.setAlpha(a);
+        paint.setColor(Ui.alpha(Ui.GOLD_LIGHT, a));
         cv.drawPath(path, paint);
-        paint.setAlpha(255);
-        stroke.setAlpha(255);
     }
 
     // ---------------------------------------------------------------- input
