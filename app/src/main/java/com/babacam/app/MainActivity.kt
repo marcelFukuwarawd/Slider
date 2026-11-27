@@ -1,6 +1,9 @@
 package com.babacam.app
 
 import android.Manifest
+import android.app.PictureInPictureParams
+import android.content.res.Configuration
+import android.util.Rational
 import android.content.ComponentName
 import android.content.Intent
 import android.content.ServiceConnection
@@ -11,9 +14,12 @@ import android.os.IBinder
 import android.view.TextureView
 import android.view.WindowManager
 import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.media3.common.Player
+import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import com.babacam.app.databinding.ActivityMainBinding
@@ -30,7 +36,7 @@ class MainActivity : AppCompatActivity(), MonitorService.PlayerHost {
             val s = (binder as MonitorService.LocalBinder).service
             service = s
             s.addListener(this@MainActivity)
-            b.playerView.player = s.player
+            onPlayerChanged(s.player)
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
@@ -65,6 +71,16 @@ class MainActivity : AppCompatActivity(), MonitorService.PlayerHost {
             finish()
         }
 
+        // Voltar também minimiza para a janela flutuante, em vez de fechar.
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (!enterPip()) {
+                    isEnabled = false
+                    onBackPressedDispatcher.onBackPressed()
+                }
+            }
+        })
+
         askPermissions()
         if (!prefs.isConfigured()) {
             startActivity(Intent(this, SettingsActivity::class.java))
@@ -85,10 +101,66 @@ class MainActivity : AppCompatActivity(), MonitorService.PlayerHost {
 
     override fun onStop() {
         service?.removeListener(this)
+        attachedPlayer?.removeListener(videoSizeListener)
+        attachedPlayer = null
         b.playerView.player = null
         if (service != null) unbindService(connection)
         service = null
         super.onStop()
+    }
+
+    // ---------- Janela flutuante (Picture-in-Picture) ----------
+
+    private var attachedPlayer: ExoPlayer? = null
+    private val videoSizeListener = object : Player.Listener {
+        override fun onVideoSizeChanged(videoSize: VideoSize) = updatePipParams()
+    }
+
+    private fun pipSupported() = Build.VERSION.SDK_INT >= 26 &&
+        packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
+
+    private fun canPip() = pipSupported() && service?.player != null
+
+    private fun buildPipParams(): PictureInPictureParams? {
+        if (Build.VERSION.SDK_INT < 26) return null
+        val size = service?.player?.videoSize
+        var ratio = if (size != null && size.width > 0 && size.height > 0)
+            Rational(size.width, size.height) else Rational(16, 9)
+        // O Android só aceita proporções entre 1:2,39 e 2,39:1.
+        val r = ratio.toFloat()
+        if (r > 2.39f) ratio = Rational(239, 100)
+        if (r < 1 / 2.39f) ratio = Rational(100, 239)
+        val builder = PictureInPictureParams.Builder().setAspectRatio(ratio)
+        if (Build.VERSION.SDK_INT >= 31) {
+            // Entra sozinho na janela flutuante ao ir para a tela inicial.
+            builder.setAutoEnterEnabled(canPip()).setSeamlessResizeEnabled(true)
+        }
+        return builder.build()
+    }
+
+    private fun updatePipParams() {
+        if (!pipSupported()) return
+        buildPipParams()?.let { setPictureInPictureParams(it) }
+    }
+
+    /** Abre a janela flutuante. Retorna false se não for possível. */
+    private fun enterPip(): Boolean {
+        if (!canPip() || Build.VERSION.SDK_INT < 26) return false
+        if (isInPictureInPictureMode) return true
+        return runCatching { enterPictureInPictureMode(buildPipParams()!!) }.getOrDefault(false)
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        // Android 12+ já entra sozinho (setAutoEnterEnabled); antes disso entramos aqui.
+        if (Build.VERSION.SDK_INT in 26..30) enterPip()
+    }
+
+    override fun onPictureInPictureModeChanged(isInPip: Boolean, newConfig: Configuration) {
+        super.onPictureInPictureModeChanged(isInPip, newConfig)
+        val vis = if (isInPip) android.view.View.GONE else android.view.View.VISIBLE
+        b.controls.visibility = vis
+        b.status.visibility = vis
     }
 
     private fun askPermissions() {
@@ -136,11 +208,15 @@ class MainActivity : AppCompatActivity(), MonitorService.PlayerHost {
     }
 
     override fun onPlayerChanged(player: ExoPlayer?) {
+        attachedPlayer?.removeListener(videoSizeListener)
+        attachedPlayer = player
+        player?.addListener(videoSizeListener)
         b.playerView.player = player
+        updatePipParams()
     }
 
     override fun onServiceStopped() {
-        b.playerView.player = null
+        onPlayerChanged(null)
         b.status.text = "Monitoramento parado"
     }
 }

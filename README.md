@@ -7,6 +7,7 @@ pensado para câmeras **Motorola / Hubble Connect** que transmitem por RTSP.
 - **Vídeo ao vivo** com áudio (RTSP, via Media3/ExoPlayer), com reconexão automática.
 - **Alerta de choro**: mede o som da câmera e envia uma notificação com alarme e vibração
   quando o som passa do limite por alguns segundos. Funciona com a tela apagada e com o app no mudo.
+- **Janela flutuante**: ao minimizar (botão início ou voltar), o vídeo continua numa janelinha por cima dos outros apps.
 - **Foto** da imagem atual e **gravação** de vídeo em MP4, salvos na galeria (pasta `BabaCam`).
 
 ## Configuração
