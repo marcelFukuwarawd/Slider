@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.BabaCam" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">#7FB3FF</item>
+        <item name="android:statusBarColor">#000000</item>
+    </style>
+    <style name="Theme.BabaCam.Settings" parent="Theme.Material3.Dark" />
+</resources>
